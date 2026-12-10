@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Logo from "../components/common/Logo.jsx";
+import ThemeToggle from "../components/common/ThemeToggle.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 
 const features = [
@@ -55,6 +56,7 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Logo />
           <nav aria-label="Account" className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggle />
             {!initializing && isAuthenticated ? (
               <Link to="/dashboard" className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700">
                 Go to dashboard

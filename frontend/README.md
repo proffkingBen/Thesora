@@ -1,14 +1,17 @@
 # Thesora
 
 Thesora (thesis + aura) is a study space for research papers: upload PDFs, read them in the browser,
-and ask an AI assistant questions about them. This is the React frontend. The backend (Node, Express,
-PostgreSQL, Prisma) lives in a separate project.
+and ask an AI assistant questions about them. This is the React frontend. The Node.js and Express
+backend lives in `thesora-backend/` and accesses PostgreSQL with `pg` when `DATABASE_URL` is set.
+Without a database connection, it uses in-memory storage, which does not persist data between restarts.
 
 ## Getting started
 
-```bash
+Run these commands from `frontend/` in PowerShell:
+
+```powershell
 npm install
-cp .env.example .env     # then edit VITE_API_URL if your backend is elsewhere
+Copy-Item .env.example .env
 npm run dev
 ```
 
@@ -24,8 +27,10 @@ Never put secrets or AI keys in the frontend. Anything in a Vite build is public
 
 ## Backend requirements
 
-- CORS must allow this site with credentials:
-  `app.use(cors({ origin: "http://localhost:5173", credentials: true }))`
+- The backend requires `JWT_SECRET` in its environment. `PORT` defaults to `5000`, and `CLIENT_URL`
+  defaults to `http://localhost:5173`.
+- For persistent storage, configure `DATABASE_URL` in the backend environment and run PostgreSQL.
+- CORS allows the configured client origin with credentials.
 - Authentication uses cookies (`withCredentials: true` in `src/services/api.js`).
 - Where the backend's field names or response shapes differ from what the frontend expects, change
   them in one place: `src/services/authService.js`, `paperService.js`, or `chatService.js`.

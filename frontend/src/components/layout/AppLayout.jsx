@@ -11,12 +11,13 @@ import {
   LogOut,
 } from "lucide-react";
 import Logo from "../common/Logo.jsx";
+import ThemeToggle from "../common/ThemeToggle.jsx";
 import { useAuth } from "../../hooks/useAuth.js";
 
 const links = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/library", label: "Shared Repository", icon: Library },
-  { to: "/upload", label: "Contribute a Paper", icon: Upload },
+  { to: "/library", label: "My Library", icon: Library },
+  { to: "/upload", label: "Upload", icon: Upload },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -30,9 +31,7 @@ function NavItems({ onNavigate }) {
           onClick={onNavigate}
           className={({ isActive }) =>
             `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-              isActive
-                ? "bg-brand-50 text-brand-700"
-                : "text-slate-600 hover:bg-slate-100"
+              isActive ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100"
             }`
           }
         >
@@ -50,9 +49,7 @@ function StudyNudge() {
       <p className="flex items-center gap-1.5 font-semibold">
         <Sparkles size={14} aria-hidden="true" /> Small steps count
       </p>
-      <p className="mt-1">
-        Read just one page today. Momentum builds from there.
-      </p>
+      <p className="mt-1">Read just one page today. Momentum builds from there.</p>
     </div>
   );
 }
@@ -76,12 +73,8 @@ function UserCard() {
         {displayName.charAt(0).toUpperCase()}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-slate-900">
-          {displayName}
-        </p>
-        {user?.email && (
-          <p className="truncate text-xs text-slate-500">{user.email}</p>
-        )}
+        <p className="truncate text-sm font-medium text-slate-900">{displayName}</p>
+        {user?.email && <p className="truncate text-xs text-slate-500">{user.email}</p>}
       </div>
       <button
         type="button"
@@ -102,7 +95,10 @@ export default function AppLayout() {
     <div className="min-h-screen lg:flex">
       {/* Desktop sidebar (hidden below the "lg" breakpoint) */}
       <aside className="hidden w-64 shrink-0 flex-col gap-8 border-r border-slate-200 bg-white p-5 lg:flex">
-        <Logo />
+        <div className="flex items-center justify-between">
+          <Logo />
+          <ThemeToggle />
+        </div>
         <NavItems />
         <StudyNudge />
         <UserCard />
@@ -111,15 +107,18 @@ export default function AppLayout() {
       {/* Mobile top bar (hidden from "lg" upward) */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
         <Logo />
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          aria-label="Open menu"
-          aria-expanded={menuOpen}
-          className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
-        >
-          <Menu size={22} aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+          >
+            <Menu size={22} aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       {/* Mobile slide-in menu */}

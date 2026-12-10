@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Lets you write dark:... classes in future components if you want to */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Fraunces", ui-serif, Georgia, serif;
@@ -31,4 +34,90 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-500;
   }
+}
+
+/* ------------------------------------------------------------------
+   DARK MODE
+   Every colour in Tailwind is a CSS variable. When the <html> element
+   has the "dark" class, we swap those variables for dark versions, so
+   the whole app changes without editing each component.
+   ------------------------------------------------------------------ */
+html.dark {
+  color-scheme: dark; /* dark scrollbars, form controls and dropdowns */
+  --surface: #131c31; /* cards, inputs, sidebar (what bg-white becomes) */
+
+  /* The grey scale, flipped: light greys become dark and the reverse */
+  --color-slate-50: #0b1120;
+  --color-slate-100: #1a2338;
+  --color-slate-200: #263247;
+  --color-slate-300: #334155;
+  --color-slate-400: #64748b;
+  --color-slate-500: #94a3b8;
+  --color-slate-600: #cbd5e1;
+  --color-slate-700: #e2e8f0;
+  --color-slate-800: #f1f5f9;
+  --color-slate-900: #f8fafc;
+
+  /* Soft tinted backgrounds become deep tints */
+  --color-brand-50: #1e1b4b;
+  --color-brand-100: #312e81;
+  --color-aura-100: #3a2a08;
+  --color-red-50: #2a1215;
+  --color-emerald-50: #0c2a22;
+  --color-blue-50: #0f2347;
+  --color-amber-50: #2a1f0a;
+}
+
+html.dark .bg-white {
+  background-color: var(--surface);
+}
+html.dark .bg-white\/90 {
+  background-color: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+html.dark .bg-white\/95 {
+  background-color: color-mix(in srgb, var(--surface) 95%, transparent);
+}
+html.dark .to-white {
+  --tw-gradient-to: var(--surface);
+}
+html.dark dialog {
+  background-color: var(--surface);
+  color: inherit;
+}
+
+/* Dimmed backdrops would turn light because slate-900 flipped, so set them directly */
+html.dark .bg-slate-900\/40,
+html.dark .backdrop\:bg-slate-900\/40::backdrop {
+  background-color: rgb(0 0 0 / 0.6);
+}
+
+/* Coloured text needs lighter shades on a dark background */
+html.dark .text-brand-600,
+html.dark .hover\:text-brand-600:hover {
+  color: #818cf8;
+}
+html.dark .text-brand-700,
+html.dark .hover\:text-brand-700:hover {
+  color: #a5b4fc;
+}
+html.dark .text-brand-900 {
+  color: #e0e7ff;
+}
+html.dark .text-red-600,
+html.dark .text-red-700,
+html.dark .hover\:text-red-600:hover {
+  color: #fca5a5;
+}
+html.dark .text-emerald-700,
+html.dark .text-emerald-800 {
+  color: #6ee7b7;
+}
+html.dark .text-blue-700,
+html.dark .text-blue-800 {
+  color: #93c5fd;
+}
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900 {
+  color: #fcd34d;
 }
