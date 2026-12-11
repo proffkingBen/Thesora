@@ -1,5 +1,6 @@
 import { createContext, useEffect, useState } from "react";
 import * as authService from "../services/authService.js";
+import { setUnauthorizedHandler } from "../services/api.js";
 
 export const AuthContext = createContext(null);
 
@@ -28,6 +29,13 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  // If a later request comes back "401 Unauthorized", the session has expired.
+  // Clearing the user makes the route guard send them to the login page.
+  useEffect(() => {
+    setUnauthorizedHandler(() => setUser(null));
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
   async function login(credentials) {
     const loggedInUser = await authService.loginUser(credentials);
     setUser(loggedInUser);
@@ -47,6 +55,13 @@ export function AuthProvider({ children }) {
     }
   }
 
+  async function updateProfile(values) {
+    await authService.updateProfile(values);
+    // Reload the user so the screen shows exactly what the server now holds
+    const freshUser = await authService.getCurrentUser();
+    setUser(freshUser);
+  }
+
   const value = {
     user,
     initializing,
@@ -54,6 +69,7 @@ export function AuthProvider({ children }) {
     login,
     register,
     logout,
+    updateProfile,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

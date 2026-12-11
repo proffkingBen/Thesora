@@ -130,6 +130,128 @@ async function requireAuth(req, res, next) {
   }
 }
 
+async function extractPdfPages(filePath) {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const buffer = await fs.promises.readFile(filePath);
+  const pdf = await pdfjs.getDocument({
+    data: new Uint8Array(buffer),
+    useSystemFonts: true,
+  }).promise;
+
+  const pages = [];
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const text = content.items
+      .filter((item) => typeof item.str === "string")
+      .map((item) => item.str)
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    pages.push({ page: pageNumber, text });
+  }
+  return pages;
+}
+
+function buildGeminiContext(pages) {
+  const budget = Number.parseInt(process.env.AI_EXCERPT_CHAR_BUDGET || "60000", 10);
+  const sections = pages
+    .filter((page) => page.text)
+    .map((page) => `[Page ${page.page}]\n${page.text}`);
+  let text = sections.join("\n\n");
+  if (text.length > budget) {
+    text = `${text.slice(0, budget)}\n\n[Text truncated after ${budget} characters.]`;
+  }
+  return { text, pages };
+}
+
+function buildSources(answer, pages) {
+  const citedPages = [...new Set(
+    [...answer.matchAll(/\[p(?:age)?\.?\s*(\d+)\]/gi)]
+      .map((match) => Number(match[1]))
+      .filter((page) => Number.isInteger(page) && page > 0),
+  )];
+
+  return citedPages
+    .map((pageNumber) => {
+      const page = pages.find((item) => item.page === pageNumber);
+      if (!page?.text) return null;
+      return {
+        page: pageNumber,
+        text: page.text.length > 320 ? `${page.text.slice(0, 317).trim()}...` : page.text,
+      };
+    })
+    .filter(Boolean);
+}
+
+async function askGemini({ title, paperText, history, question }) {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    const error = new Error("The Gemini AI assistant is not configured on the server.");
+    error.statusCode = 503;
+    throw error;
+  }
+
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const contents = history.map((message) => ({
+    role: message.role === "assistant" ? "model" : "user",
+    parts: [{ text: message.content }],
+  }));
+  contents.push({ role: "user", parts: [{ text: question }] });
+
+  const systemInstruction = {
+    parts: [{
+      text:
+        "You are Thesora, an assistant that answers questions about one academic paper. " +
+        "Answer only from the supplied paper text. Do not invent facts or page numbers. " +
+        "When a fact comes from a page, cite it like [p. 4]. " +
+        "If the answer is not supported by the paper, say that the paper does not provide enough information.\n\n" +
+        `Paper title: ${title}\n\n` +
+        `Paper text:\n${paperText}`,
+    }],
+  };
+
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction,
+        contents,
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: Number.parseInt(process.env.AI_MAX_OUTPUT_TOKENS || "1200", 10),
+        },
+      }),
+    },
+  );
+
+  const body = await response.json();
+  if (!response.ok) {
+    console.error("[gemini] request failed:", response.status, body?.error?.message || "");
+    const error = new Error(
+      response.status === 429
+        ? "The AI assistant is busy right now. Please try again in a moment."
+        : "The AI assistant could not answer that. Please try again.",
+    );
+    error.statusCode = response.status === 429 ? 429 : 502;
+    throw error;
+  }
+
+  const answer = body?.candidates?.[0]?.content?.parts
+    ?.filter((part) => typeof part.text === "string")
+    .map((part) => part.text)
+    .join("\n")
+    .trim();
+  if (!answer) {
+    const error = new Error("The AI assistant returned an empty answer.");
+    error.statusCode = 502;
+    throw error;
+  }
+  return answer;
+}
+
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", database: databaseAvailable ? "postgres" : "memory" });
 });
@@ -201,6 +323,65 @@ app.get("/api/auth/me", requireAuth, async (req, res) => {
   }
   const user = memory.users.get(req.user.sub);
   return res.json({ user: user ? publicUser({ ...user, full_name: user.fullName }) : null });
+});
+
+app.patch("/api/auth/me", requireAuth, async (req, res) => {
+  const fullName = typeof req.body?.fullName === "string" ? req.body.fullName.trim() : "";
+  if (fullName.length < 2) {
+    return res.status(400).json({ message: "Enter your full name" });
+  }
+
+  if (databaseAvailable) {
+    const result = await pool.query(
+      "UPDATE users SET full_name = $1 WHERE id = $2 RETURNING id, full_name, email",
+      [fullName, req.user.sub],
+    );
+    if (!result.rows[0]) return res.status(404).json({ message: "User not found" });
+    return res.json({ user: publicUser(result.rows[0]) });
+  }
+
+  const user = memory.users.get(req.user.sub);
+  if (!user) return res.status(404).json({ message: "User not found" });
+  user.fullName = fullName;
+  return res.json({ user: publicUser({ ...user, full_name: fullName }) });
+});
+
+app.patch("/api/auth/password", requireAuth, async (req, res) => {
+  const { currentPassword, newPassword } = req.body ?? {};
+  if (
+    typeof currentPassword !== "string" ||
+    typeof newPassword !== "string" ||
+    newPassword.length < 8 ||
+    Buffer.byteLength(newPassword, "utf8") > 72
+  ) {
+    return res.status(400).json({ message: "Use a new password of 8 to 72 bytes" });
+  }
+
+  let user;
+  if (databaseAvailable) {
+    const result = await pool.query(
+      "SELECT id, password_hash FROM users WHERE id = $1",
+      [req.user.sub],
+    );
+    user = result.rows[0];
+  } else {
+    const storedUser = memory.users.get(req.user.sub);
+    if (storedUser) user = { id: storedUser.id, password_hash: storedUser.passwordHash };
+  }
+
+  if (!user) return res.status(404).json({ message: "User not found" });
+  if (!(await bcrypt.compare(currentPassword, user.password_hash))) {
+    return res.status(400).json({ message: "Your current password is incorrect" });
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  if (databaseAvailable) {
+    await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2", [passwordHash, user.id]);
+  } else {
+    memory.users.get(user.id).passwordHash = passwordHash;
+  }
+
+  return res.json({ message: "Password updated" });
 });
 
 const upload = multer({
@@ -391,53 +572,92 @@ app.post("/api/papers/:id/chat", requireAuth, async (req, res) => {
   if (!message) return res.status(400).json({ message: "Message is required" });
 
   let conversationId = req.body.conversationId;
-  if (databaseAvailable) {
-    if (conversationId) {
-      const owned = await pool.query(
-        "SELECT id FROM conversations WHERE id=$1 AND paper_id=$2 AND user_id=$3",
-        [conversationId, req.params.id, req.user.sub],
+  try {
+    const filePath = paper.file_path || paper.filePath;
+    if (!filePath) return res.status(409).json({ message: "This paper has no stored PDF file." });
+
+    const pages = await extractPdfPages(filePath);
+    const context = buildGeminiContext(pages);
+    if (!context.text) return res.status(409).json({ message: "No readable text was found in this PDF." });
+
+    let history = [];
+    if (databaseAvailable) {
+      if (conversationId) {
+        const owned = await pool.query(
+          "SELECT id FROM conversations WHERE id=$1 AND paper_id=$2 AND user_id=$3",
+          [conversationId, req.params.id, req.user.sub],
+        );
+        if (!owned.rows[0]) conversationId = null;
+      }
+      if (!conversationId) {
+        conversationId = crypto.randomUUID();
+        await pool.query(
+          "INSERT INTO conversations (id,paper_id,user_id) VALUES ($1,$2,$3)",
+          [conversationId, req.params.id, req.user.sub],
+        );
+      }
+      const recent = await pool.query(
+        `SELECT role, content FROM messages
+         WHERE conversation_id=$1
+         ORDER BY created_at DESC
+         LIMIT 10`,
+        [conversationId],
       );
-      if (!owned.rows[0]) conversationId = null;
+      history = recent.rows.reverse();
+    } else {
+      if (!conversationId || !memory.conversations.has(conversationId)) {
+        conversationId = crypto.randomUUID();
+        memory.conversations.set(conversationId, {
+          id: conversationId,
+          paperId: req.params.id,
+          userId: req.user.sub,
+          createdAt: new Date().toISOString(),
+        });
+      }
+      history = [...memory.messages.values()]
+        .filter((item) => item.conversationId === conversationId)
+        .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+        .slice(-10)
+        .map((item) => ({ role: item.role, content: item.content }));
     }
-    if (!conversationId) {
-      conversationId = crypto.randomUUID();
+
+    const historyForGemini = history.slice(-10);
+    const answer = await askGemini({
+      title: paper.title,
+      paperText: context.text,
+      history: historyForGemini,
+      question: message,
+    });
+    const sources = buildSources(answer, pages);
+
+    if (databaseAvailable) {
       await pool.query(
-        "INSERT INTO conversations (id,paper_id,user_id) VALUES ($1,$2,$3)",
-        [conversationId, req.params.id, req.user.sub],
+        "INSERT INTO messages (id,conversation_id,role,content,sources) VALUES ($1,$2,'user',$3,$4)",
+        [crypto.randomUUID(), conversationId, message, JSON.stringify([])],
       );
-    }
-    await pool.query(
-      "INSERT INTO messages (id,conversation_id,role,content,sources) VALUES ($1,$2,'user',$3,'[]')",
-      [crypto.randomUUID(), conversationId, message],
-    );
-    const answer = "This paper is ready for chat, but the AI provider is not configured yet.";
-    await pool.query(
-      "INSERT INTO messages (id,conversation_id,role,content,sources) VALUES ($1,$2,'assistant',$3,'[]')",
-      [crypto.randomUUID(), conversationId, answer],
-    );
-  } else {
-    if (!conversationId || !memory.conversations.has(conversationId)) {
-      conversationId = crypto.randomUUID();
-      memory.conversations.set(conversationId, {
-        id: conversationId,
-        paperId: req.params.id,
-        userId: req.user.sub,
-        createdAt: new Date().toISOString(),
+      await pool.query(
+        "INSERT INTO messages (id,conversation_id,role,content,sources) VALUES ($1,$2,'assistant',$3,$4)",
+        [crypto.randomUUID(), conversationId, answer, JSON.stringify(sources)],
+      );
+    } else {
+      const now = new Date().toISOString();
+      memory.messages.set(crypto.randomUUID(), {
+        id: crypto.randomUUID(), conversationId, role: "user", content: message, sources: [], createdAt: now,
+      });
+      memory.messages.set(crypto.randomUUID(), {
+        id: crypto.randomUUID(), conversationId, role: "assistant", content: answer, sources,
+        createdAt: new Date(Date.now() + 1).toISOString(),
       });
     }
-    const now = new Date().toISOString();
-    memory.messages.set(crypto.randomUUID(), {
-      id: crypto.randomUUID(), conversationId, role: "user", content: message, sources: [], createdAt: now,
+
+    return res.json({ data: { answer, sources, conversationId } });
+  } catch (error) {
+    const status = error.statusCode || 500;
+    if (status === 500) console.error("[chat]", error);
+    return res.status(status).json({
+      message: status === 500 ? "Something went wrong while answering your question." : error.message,
     });
   }
-  const answer = "This paper is ready for chat, but the AI provider is not configured yet.";
-  if (!databaseAvailable) {
-    memory.messages.set(crypto.randomUUID(), {
-      id: crypto.randomUUID(), conversationId, role: "assistant", content: answer, sources: [],
-      createdAt: new Date().toISOString(),
-    });
-  }
-  return res.json({ data: { answer, sources: [], conversationId } });
 });
 
 app.delete("/api/conversations/:id", requireAuth, async (req, res) => {
@@ -469,6 +689,7 @@ async function start() {
   await initializeDatabase();
   app.listen(port, () => {
     console.log(`Thesora backend listening on http://localhost:${port}`);
+    console.log(`Gemini model: ${process.env.GEMINI_MODEL || "gemini-3.5-flash-lite"}`);
   });
 }
 

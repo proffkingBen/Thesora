@@ -2,7 +2,8 @@ import api from "./api.js";
 
 // ASSUMPTIONS about your backend (change them here only if your backend differs):
 // - POST /papers/:id/chat   body: { message, conversationId? }
-//   replies with an answer text, sources [{ page, text }] and a conversation id
+//   replies with an answer text, sources [{ page, text }] and a conversation id.
+//   When no conversationId is sent, the backend starts a new conversation.
 // - GET /papers/:id/conversations      lists conversations for a paper
 // - GET /conversations/:id/messages    lists messages (role: user or assistant)
 // - DELETE /conversations/:id          deletes a conversation
@@ -37,7 +38,11 @@ function pickList(body, key) {
 export async function getConversations(paperId) {
   const response = await api.get(`/papers/${paperId}/conversations`);
   return pickList(response.data, "conversations")
-    .map((conversation) => ({ id: conversation.id, createdAt: conversation.createdAt ?? null }))
+    .map((conversation) => ({
+      id: conversation.id,
+      title: conversation.title ?? null,
+      createdAt: conversation.createdAt ?? null,
+    }))
     .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)); // newest first
 }
 

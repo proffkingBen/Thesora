@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import prisma from './lib/prisma.js';
 import authRoutes from './modules/auth/auth.routes.js';
+import profileRoutes from './modules/auth/profile.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -19,6 +20,7 @@ app.get('/api/health', async (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/auth', profileRoutes);
 
 app.use(errorHandler);
 

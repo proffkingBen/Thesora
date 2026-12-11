@@ -93,6 +93,12 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen lg:flex">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-brand-600 focus:px-4 focus:py-2 focus:text-white"
+      >
+        Skip to main content
+      </a>
       {/* Desktop sidebar (hidden below the "lg" breakpoint) */}
       <aside className="hidden w-64 shrink-0 flex-col gap-8 border-r border-slate-200 bg-white p-5 lg:flex">
         <div className="flex items-center justify-between">
@@ -149,7 +155,7 @@ export default function AppLayout() {
       )}
 
       {/* Page content appears here */}
-      <main className="min-w-0 flex-1 p-4 sm:p-8">
+      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none sm:p-8">
         <Outlet />
       </main>
     </div>
