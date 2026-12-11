@@ -17,8 +17,11 @@ import {
 } from "lucide-react";
 import Button from "../../components/common/Button.jsx";
 import EmptyState from "../../components/common/EmptyState.jsx";
+import DocumentReader from "../../components/papers/DocumentReader.jsx";
 import { usePaper } from "../../hooks/usePaper.js";
 import { usePdfFile } from "../../hooks/usePdfFile.js";
+import { usePaperContent } from "../../hooks/usePaperContent.js";
+import { downloadPaperFile } from "../../services/paperService.js";
 import { saveBlob } from "../../utils/saveBlob.js";
 import { getErrorMessage } from "../../utils/getErrorMessage.js";
 
@@ -39,8 +42,17 @@ export default function PdfReaderPage() {
   // Chat source links open the reader at a given page: /papers/1/read?page=4
   const startPage = Number(searchParams.get("page")) || 1;
 
-  const { paper } = usePaper(id);
-  const { file, loading, error } = usePdfFile(id);
+  const { paper, loading: paperLoading, error: paperError } = usePaper(id);
+  const extension = paper?.fileName?.split(".").pop()?.toLowerCase();
+  const hasPdfPreview = paper?.hasPdfPreview ?? extension === "pdf";
+  const isLegacyTextDocument = !hasPdfPreview && ["docx", "txt", "md"].includes(extension);
+  const { file, loading: fileLoading, error: fileError } = usePdfFile(id, Boolean(paper) && hasPdfPreview);
+  const { content, loading: contentLoading, error: contentError } = usePaperContent(
+    id,
+    Boolean(paper) && isLegacyTextDocument,
+  );
+  const loading = paperLoading || (paper ? (hasPdfPreview ? fileLoading : contentLoading) : false);
+  const error = paperError || fileError || contentError;
 
   const [numPages, setNumPages] = useState(null);
   const [pageNumber, setPageNumber] = useState(startPage);
@@ -62,6 +74,18 @@ export default function PdfReaderPage() {
     return () => observer.disconnect();
   }, []);
 
+  if (paper && !hasPdfPreview) {
+    return (
+      <DocumentReader
+        id={id}
+        paper={paper}
+        content={content}
+        loading={contentLoading}
+        error={isLegacyTextDocument ? contentError : "This document format cannot be previewed."}
+      />
+    );
+  }
+
   function goToPage(target) {
     const last = numPages ?? 1;
     const clamped = Math.min(Math.max(Math.round(target) || 1, 1), last);
@@ -81,7 +105,8 @@ export default function PdfReaderPage() {
     setDownloading(true);
     setDownloadError("");
     try {
-      saveBlob(file, `${paper?.title ?? "paper"}.pdf`);
+      const originalFile = await downloadPaperFile(id);
+      saveBlob(originalFile, paper?.fileName ?? `${paper?.title ?? "paper"}.pdf`);
     } catch (err) {
       setDownloadError(getErrorMessage(err));
     } finally {
@@ -183,7 +208,7 @@ export default function PdfReaderPage() {
               </Link>
             </EmptyState>
           </div>
-        ) : (
+        ) : file ? (
           <Document
             file={file}
             onLoadSuccess={handleLoadSuccess}
@@ -200,6 +225,11 @@ export default function PdfReaderPage() {
               <Page pageNumber={pageNumber} width={pageWidth} />
             </div>
           </Document>
+        ) : (
+          <div role="status" className="flex flex-col items-center gap-3 py-24 text-slate-500">
+            <Loader2 className="animate-spin text-brand-600" aria-hidden="true" />
+            Loading your paper...
+          </div>
         )}
       </div>
     </div>

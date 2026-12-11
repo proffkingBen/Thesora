@@ -1,12 +1,11 @@
-import prisma from "../lib/db.js";
+import prisma from "../lib/prisma.js";
 import { aiConfig, PAPER_STATUS } from "../config/ai.js";
-import { readPaperFile } from "../lib/paperFile.js";
-import { extractPages } from "../lib/pdfText.js";
+import { extractPagesFromFile } from "../lib/fileExtraction.js";
 import { chunkPages } from "../lib/chunker.js";
 
-const MIN_TEXT_CHARS = 200; // less than this means the PDF is probably scanned images
+const MIN_TEXT_CHARS = 20; // ignore nearly empty files across PDFs and text formats
 
-// Reads a paper's PDF, stores its text in searchable pieces, and updates its status.
+// Reads a paper's supported file, stores its text in searchable pieces, and updates its status.
 // Call it WITHOUT await after an upload so the upload request answers right away:
 //   processPaper(paper.id).catch(console.error);
 // It never throws: on failure it marks the paper FAILED and returns { ok: false, error }.
@@ -17,13 +16,12 @@ export async function processPaper(paperId) {
     const paper = await prisma.paper.findUnique({ where: { id: paperId } });
     if (!paper) throw new Error("Paper not found.");
 
-    const buffer = await readPaperFile(paper);
-    const pages = await extractPages(buffer, { maxPages: aiConfig.maxPages });
+    const pages = await extractPagesFromFile(paper.previewPath ?? paper.filePath, { maxPages: aiConfig.maxPages });
     const chunks = chunkPages(pages);
 
     const totalChars = chunks.reduce((sum, chunk) => sum + chunk.charCount, 0);
     if (totalChars < MIN_TEXT_CHARS) {
-      throw new Error("No readable text was found. The PDF may be a scan made of images.");
+      throw new Error("No readable text was found. The file may be empty or a scanned PDF.");
     }
 
     // Replace old chunks and flip the status in one all-or-nothing step
@@ -38,7 +36,9 @@ export async function processPaper(paperId) {
     console.error(`[processing] paper ${paperId} failed: ${error.message}`);
     await prisma.paper
       .update({ where: { id: paperId }, data: { status: PAPER_STATUS.FAILED } })
-      .catch(() => {});
+      .catch((statusError) => {
+        console.error(`[processing] paper ${paperId} status could not be marked FAILED: ${statusError.message}`);
+      });
     return { ok: false, error: error.message };
   }
 }

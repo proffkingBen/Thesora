@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
-// CHANGE THIS to the auth middleware you already use. It must set req.user.id.
 import { requireAuth } from "../middleware/auth.js";
 import * as chat from "../controllers/chatController.js";
 

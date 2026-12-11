@@ -21,6 +21,7 @@ export default function EditPaperDialog({ paper, onClose, onSaved }) {
   } = useForm({
     resolver: zodResolver(paperMetadataSchema),
     defaultValues: {
+      unit: paper.unit ?? "",
       title: paper.title ?? "",
       author: paper.author ?? "",
       abstract: paper.abstract ?? "",
@@ -32,6 +33,7 @@ export default function EditPaperDialog({ paper, onClose, onSaved }) {
     setServerError("");
     try {
       await updatePaper(paper.id, {
+        unit: values.unit,
         title: values.title,
         author: values.author,
         abstract: values.abstract,
@@ -52,6 +54,14 @@ export default function EditPaperDialog({ paper, onClose, onSaved }) {
             {serverError}
           </div>
         )}
+        <Input
+          label="Unit code or name"
+          placeholder="e.g. BIO 204 or Cell Biology"
+          required
+          maxLength={120}
+          error={errors.unit?.message}
+          {...register("unit")}
+        />
         <Input label="Title" error={errors.title?.message} {...register("title")} />
         <Input label="Author" error={errors.author?.message} {...register("author")} />
         <Input

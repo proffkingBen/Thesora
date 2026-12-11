@@ -2,12 +2,17 @@
 // existed, or to retry papers that failed or got stuck:
 //   node scripts/reprocess-papers.js
 import "dotenv/config";
-import prisma from "../src/lib/db.js";
+import prisma from "../src/lib/prisma.js";
 import { PAPER_STATUS } from "../src/config/ai.js";
 import { processPaper } from "../src/services/processingService.js";
 
 const papers = await prisma.paper.findMany({
-  where: { status: { not: PAPER_STATUS.READY } },
+  where: {
+    OR: [
+      { status: { not: PAPER_STATUS.READY } },
+      { chunks: { none: {} } },
+    ],
+  },
   select: { id: true, title: true },
   orderBy: { id: "asc" },
 });

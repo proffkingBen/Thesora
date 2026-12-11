@@ -8,16 +8,26 @@ function httpError(status, message) {
   return err;
 }
 
-export async function registerUser({ name, email, password }) {
+function presentUser(user) {
+  return {
+    id: user.id,
+    fullName: user.name,
+    email: user.email,
+    createdAt: user.createdAt,
+  };
+}
+
+export async function registerUser({ fullName, email, password }) {
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) throw httpError(409, 'Email already in use');
 
   const passwordHash = await bcrypt.hash(password, 12);
 
-  return prisma.user.create({
-    data: { name, email, passwordHash },
+  const user = await prisma.user.create({
+    data: { name: fullName, email, passwordHash },
     select: { id: true, name: true, email: true, createdAt: true },
   });
+  return presentUser(user);
 }
 
 export async function loginUser({ email, password }) {
@@ -29,8 +39,7 @@ export async function loginUser({ email, password }) {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 
-  return { token, user: { id: user.id, name: user.name, email: user.email } };
-  
+  return { token, user: presentUser(user) };
 }
 export async function getUserById(id) {
   const user = await prisma.user.findUnique({
@@ -38,5 +47,5 @@ export async function getUserById(id) {
     select: { id: true, name: true, email: true, createdAt: true },
   });
   if (!user) throw httpError(404, 'User not found');
-  return user;
+  return presentUser(user);
 }

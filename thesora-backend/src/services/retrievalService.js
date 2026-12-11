@@ -1,4 +1,4 @@
-import prisma from "../lib/db.js";
+import prisma from "../lib/prisma.js";
 import { aiConfig } from "../config/ai.js";
 import { HttpError } from "../lib/httpError.js";
 import { rankChunks } from "../lib/bm25.js";

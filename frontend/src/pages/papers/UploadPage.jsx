@@ -12,14 +12,14 @@ import { uploadPaper } from "../../services/paperService.js";
 import { uploadSchema } from "../../utils/paperSchemas.js";
 import { formatFileSize } from "../../utils/formatters.js";
 import { getErrorMessage } from "../../utils/getErrorMessage.js";
+import { ACCEPT_ATTR, FORMAT_LABEL, isAllowedFile } from "../../utils/uploadFileTypes.js";
 
 // Change this to match your backend's upload limit.
 const MAX_SIZE_MB = 20;
 const MAX_SIZE = MAX_SIZE_MB * 1024 * 1024;
 
 function validateFile(file) {
-  const looksLikePdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-  if (!looksLikePdf) return "Only PDF files can be uploaded.";
+  if (!isAllowedFile(file)) return `Choose a ${FORMAT_LABEL} file.`;
   if (file.size === 0) return "This file is empty.";
   if (file.size > MAX_SIZE) return `This file is ${formatFileSize(file.size)}. The limit is ${MAX_SIZE_MB} MB.`;
   return "";
@@ -44,7 +44,7 @@ export default function UploadPage() {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(uploadSchema),
-    defaultValues: { title: "", author: "", abstract: "", publicationYear: "", tags: "" },
+    defaultValues: { unit: "", title: "", author: "", abstract: "", publicationYear: "", tags: "" },
   });
 
   function chooseFile(selected) {
@@ -59,7 +59,11 @@ export default function UploadPage() {
     setFile(selected);
     // Save some typing: use the file name as the title if it is still empty
     if (!getValues("title")) {
-      setValue("title", selected.name.replace(/\.pdf$/i, ""), { shouldValidate: true });
+      setValue(
+        "title",
+        selected.name.replace(/\.(pdf|docx|pptx?|txt|md)$/i, ""),
+        { shouldValidate: true },
+      );
     }
   }
 
@@ -71,7 +75,7 @@ export default function UploadPage() {
 
   async function onSubmit(values) {
     if (!file) {
-      setFileError("Choose a PDF to upload.");
+      setFileError(`Choose a ${FORMAT_LABEL} file to upload.`);
       return;
     }
 
@@ -81,6 +85,7 @@ export default function UploadPage() {
     // FormData is how browsers send a file together with text fields
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("unit", values.unit);
     formData.append("title", values.title);
     if (values.author) formData.append("author", values.author);
     if (values.abstract) formData.append("abstract", values.abstract);
@@ -116,7 +121,10 @@ export default function UploadPage() {
     <div className="mx-auto max-w-3xl">
       <h1 className="font-display text-3xl font-bold text-slate-900">Upload a paper</h1>
       <p className="mt-1 text-slate-600">
-        Add a PDF to your library. Once it is processed, you can read it and ask the AI about it.
+            Add a document to your library. Once it is processed, you can read or download it and ask the AI about it.
+      </p>
+      <p role="note" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+        Uploaded papers are visible to all registered members. Only you can edit or delete papers you upload.
       </p>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 space-y-6">
@@ -135,7 +143,7 @@ export default function UploadPage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium text-slate-900">{file.name}</p>
-              <p className="text-sm text-slate-500">{formatFileSize(file.size)} - PDF</p>
+              <p className="text-sm text-slate-500">{formatFileSize(file.size)} - {FORMAT_LABEL}</p>
             </div>
             <button
               type="button"
@@ -152,7 +160,7 @@ export default function UploadPage() {
             <div
               role="button"
               tabIndex={0}
-              aria-label="Choose a PDF file, or drag and drop it here"
+              aria-label={`Choose a ${FORMAT_LABEL} file, or drag and drop it here`}
               onClick={() => inputRef.current?.click()}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
@@ -176,14 +184,14 @@ export default function UploadPage() {
                 <UploadCloud size={28} aria-hidden="true" />
               </span>
               <p className="mt-4 font-medium text-slate-900">
-                Drag a PDF here, or <span className="text-brand-600 underline">browse your files</span>
+                Drag a document here, or <span className="text-brand-600 underline">browse your files</span>
               </p>
-              <p className="mt-1 text-sm text-slate-500">PDF only, up to {MAX_SIZE_MB} MB</p>
+              <p className="mt-1 text-sm text-slate-500">{FORMAT_LABEL}, up to {MAX_SIZE_MB} MB</p>
             </div>
             <input
               ref={inputRef}
               type="file"
-              accept="application/pdf,.pdf"
+              accept={ACCEPT_ATTR}
               className="sr-only"
               tabIndex={-1}
               onChange={(event) => {
@@ -201,6 +209,15 @@ export default function UploadPage() {
 
         {/* Step 2: the details */}
         <Card className="space-y-5">
+          <Input
+            label="Unit code or name"
+            placeholder="e.g. BIO 204 or Cell Biology"
+            hint="Required so members can find papers for their course."
+            required
+            maxLength={120}
+            error={errors.unit?.message}
+            {...register("unit")}
+          />
           <Input label="Title" placeholder="Paper title" error={errors.title?.message} {...register("title")} />
           <Input label="Author" placeholder="Author or authors" error={errors.author?.message} {...register("author")} />
           <div className="grid gap-5 sm:grid-cols-2">

@@ -9,11 +9,10 @@ const toInt = (value, fallback) => {
 
 export const aiConfig = {
   get apiKey() {
-    return process.env.ANTHROPIC_API_KEY;
+    return process.env.GEMINI_API_KEY;
   },
-  // Use "claude-haiku-5-5" instead for cheaper, faster answers.
   get model() {
-    return process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+    return process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   },
   get maxOutputTokens() {
     return toInt(process.env.AI_MAX_OUTPUT_TOKENS, 1200);

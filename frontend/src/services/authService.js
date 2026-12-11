@@ -1,25 +1,18 @@
 import api from "./api.js";
 
-// ASSUMPTIONS about your backend (change them here only):
-// - PATCH /auth/me        body: { fullName }                       -> updates the profile
-// - PATCH /auth/password  body: { currentPassword, newPassword }   -> changes the password
-
-// Backends wrap data differently: { user }, { data: { user } }, or the user itself.
-// This helper copes with all three so we only fix things in one place.
-function extractUser(response) {
-  const body = response.data;
-  return body?.user ?? body?.data?.user ?? body?.data ?? body ?? null;
+function readUser(response) {
+  if (!response.data?.user) throw new Error("The server returned an invalid user response.");
+  return response.data.user;
 }
 
 export async function registerUser({ fullName, email, password }) {
-  // If your backend expects "name" instead of "fullName", change it here.
   const response = await api.post("/auth/register", { fullName, email, password });
-  return extractUser(response);
+  return readUser(response);
 }
 
 export async function loginUser({ email, password }) {
   const response = await api.post("/auth/login", { email, password });
-  return extractUser(response);
+  return readUser(response);
 }
 
 export async function logoutUser() {
@@ -28,11 +21,12 @@ export async function logoutUser() {
 
 export async function getCurrentUser() {
   const response = await api.get("/auth/me");
-  return extractUser(response);
+  return readUser(response);
 }
 
 export async function updateProfile({ fullName }) {
-  await api.patch("/auth/me", { fullName });
+  const response = await api.patch("/auth/me", { fullName });
+  return readUser(response);
 }
 
 export async function changePassword({ currentPassword, newPassword }) {

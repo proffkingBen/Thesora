@@ -1,73 +1,59 @@
 import api from "./api.js";
 
-// ASSUMPTIONS about your backend (change them here only if your backend differs):
-// - POST /papers/:id/chat   body: { message, conversationId? }
-//   replies with an answer text, sources [{ page, text }] and a conversation id.
-//   When no conversationId is sent, the backend starts a new conversation.
-// - GET /papers/:id/conversations      lists conversations for a paper
-// - GET /conversations/:id/messages    lists messages (role: user or assistant)
-// - DELETE /conversations/:id          deletes a conversation
+function readList(body, key) {
+  if (!Array.isArray(body?.[key])) {
+    throw new Error(`The server returned an invalid ${key} response.`);
+  }
+  return body[key];
+}
 
-function normalizeSource(source) {
+function normalizeMessage(message) {
   return {
-    page: source?.page ?? source?.pageNumber ?? null,
-    text: source?.text ?? source?.snippet ?? source?.content ?? "",
+    id: message.id,
+    role: message.role,
+    content: message.content,
+    sources: Array.isArray(message.sources) ? message.sources : [],
+    createdAt: message.createdAt,
   };
-}
-
-function normalizeSources(list) {
-  return Array.isArray(list) ? list.map(normalizeSource) : [];
-}
-
-function normalizeMessage(message, index) {
-  const role = String(message?.role ?? message?.sender ?? "").toLowerCase();
-  return {
-    id: message?.id ?? `message-${index}`,
-    role: role === "user" ? "user" : "assistant",
-    content: message?.content ?? message?.text ?? message?.message ?? "",
-    sources: normalizeSources(message?.sources ?? message?.references ?? message?.citations),
-    createdAt: message?.createdAt ?? null,
-  };
-}
-
-function pickList(body, key) {
-  const list = body?.[key] ?? body?.data?.[key] ?? body?.data ?? body ?? [];
-  return Array.isArray(list) ? list : [];
 }
 
 export async function getConversations(paperId) {
   const response = await api.get(`/papers/${paperId}/conversations`);
-  return pickList(response.data, "conversations")
+  return readList(response.data, "conversations")
     .map((conversation) => ({
       id: conversation.id,
       title: conversation.title ?? null,
       createdAt: conversation.createdAt ?? null,
     }))
-    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)); // newest first
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 }
 
 export async function getMessages(conversationId) {
   const response = await api.get(`/conversations/${conversationId}/messages`);
-  return pickList(response.data, "messages")
+  return readList(response.data, "messages")
     .map(normalizeMessage)
-    .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0)); // oldest first
+    .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
 }
 
 export async function sendMessage(paperId, { message, conversationId }) {
   const response = await api.post(
     `/papers/${paperId}/chat`,
     { message, conversationId: conversationId ?? undefined },
-    { timeout: 120000 } // AI answers can be slow, so allow two minutes
+    { timeout: 120000 }
   );
-  const body = response.data?.data ?? response.data ?? {};
-
-  const content =
-    body.answer ?? body.reply ?? body.response ?? body.message?.content ?? body.message ?? "";
+  const body = response.data;
+  if (
+    typeof body?.answer !== "string" ||
+    !Array.isArray(body.sources) ||
+    typeof body.conversationId !== "string"
+  ) {
+    throw new Error("The server returned an invalid chat response.");
+  }
 
   return {
-    content: typeof content === "string" ? content : String(content),
-    sources: normalizeSources(body.sources ?? body.references ?? body.citations ?? body.message?.sources),
-    conversationId: body.conversationId ?? body.conversation?.id ?? null,
+    content: body.answer,
+    sources: body.sources,
+    conversationId: body.conversationId,
   };
 }
 

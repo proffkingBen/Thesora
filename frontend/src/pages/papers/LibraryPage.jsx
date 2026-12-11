@@ -96,8 +96,8 @@ export default function LibraryPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search by title or author"
-            aria-label="Search papers by title or author"
+            placeholder="Search by title, author, or unit"
+            aria-label="Search papers by title, author, or unit"
             className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
           />
         </div>

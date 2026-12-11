@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-// Returns the PDF's bytes for a paper.
+// Returns a stored document's bytes for a paper.
 //
 // This version assumes the upload was saved on the server's disk and that the
 // Paper record has a `filePath` field. If your files live somewhere else, this is

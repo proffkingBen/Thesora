@@ -8,6 +8,7 @@ import {
   Sparkles,
   GraduationCap,
   ShieldCheck,
+  Info,
 } from "lucide-react";
 import Logo from "../components/common/Logo.jsx";
 import ThemeToggle from "../components/common/ThemeToggle.jsx";
@@ -22,7 +23,7 @@ const features = [
   {
     icon: BookOpen,
     title: "Read without leaving",
-    text: "Open any PDF in the built-in reader with page navigation and zoom, on your laptop or your phone.",
+    text: "Read PDFs, Word documents, presentations, text, and Markdown in the built-in reader.",
   },
   {
     icon: MessageSquare,
@@ -37,7 +38,7 @@ const features = [
 ];
 
 const steps = [
-  { icon: Upload, title: "Upload a paper", text: "Drop in a PDF and add its title, author, and abstract." },
+  { icon: Upload, title: "Upload a paper", text: "Add a PDF, DOCX, PPT/PPTX, TXT, or Markdown file with its title, author, and abstract." },
   { icon: Sparkles, title: "Let Thesora read it", text: "The paper is processed in the background. You will see its status." },
   { icon: MessageSquare, title: "Ask and understand", text: "Ask about the method, the findings, or the limitations, then verify on the page." },
 ];
@@ -149,6 +150,10 @@ export default function LandingPage() {
               The assistant answers from the text of the paper you choose. It shows where each answer came
               from, so you stay in charge of what you believe.
             </p>
+            <p role="note" className="mt-4 flex max-w-2xl items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+              <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              AI responses can sometimes be inaccurate. Verify important details against the cited pages and original paper.
+            </p>
             <ol className="mt-10 grid gap-6 md:grid-cols-3">
               {steps.map(({ icon: Icon, title, text }, index) => (
                 <li key={title} className="rounded-2xl border border-slate-200 bg-white p-6">
@@ -165,7 +170,7 @@ export default function LandingPage() {
             </ol>
             <p className="mt-8 flex items-center gap-2 text-sm text-slate-600">
               <ShieldCheck size={16} className="text-brand-600" aria-hidden="true" />
-              Your papers are private to your account.
+              Papers are shared with members; your conversations stay private to you.
             </p>
           </div>
         </section>

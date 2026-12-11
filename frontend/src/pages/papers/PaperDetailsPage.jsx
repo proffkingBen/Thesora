@@ -49,7 +49,7 @@ export default function PaperDetailsPage() {
     setDownloadError("");
     try {
       const blob = await downloadPaperFile(id);
-      saveBlob(blob, `${paper.title}.pdf`);
+      saveBlob(blob, paper.fileName ?? `${paper.title}.pdf`);
     } catch (err) {
       setDownloadError(getErrorMessage(err));
     } finally {
@@ -112,13 +112,13 @@ export default function PaperDetailsPage() {
       {failed && (
         <div role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-          Processing failed, so the AI chat is not available for this paper. You can still read and download the PDF.
+          Processing failed, so the AI chat is not available for this paper. You can still read and download the document.
         </div>
       )}
 
       <div className="flex flex-wrap gap-3">
         <Link to={`/papers/${id}/read`} className={primaryLink}>
-          <BookOpen size={16} aria-hidden="true" /> Open PDF
+          <BookOpen size={16} aria-hidden="true" /> Open document
         </Link>
         {canChat ? (
           <Link to={`/papers/${id}/chat`} className={secondaryLink}>
@@ -136,14 +136,20 @@ export default function PaperDetailsPage() {
         <Button variant="secondary" onClick={handleDownload} loading={downloading}>
           {!downloading && <Download size={16} aria-hidden="true" />} Download
         </Button>
-        <Button variant="ghost" onClick={() => setEditing(true)}>
-          <Pencil size={16} aria-hidden="true" /> Edit details
-        </Button>
+        {paper.isOwner && (
+          <Button variant="ghost" onClick={() => setEditing(true)}>
+            <Pencil size={16} aria-hidden="true" /> Edit details
+          </Button>
+        )}
       </div>
       {downloadError && <p role="alert" className="text-sm text-red-600">{downloadError}</p>}
 
       <Card>
-        <dl className="grid gap-5 sm:grid-cols-3">
+        <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt className="text-sm text-slate-500">Unit</dt>
+            <dd className="mt-1 font-medium text-slate-900">{paper.unit || "Not specified"}</dd>
+          </div>
           <div>
             <dt className="text-sm text-slate-500">Publication year</dt>
             <dd className="mt-1 font-medium text-slate-900">{paper.year ?? "Not provided"}</dd>
@@ -175,7 +181,8 @@ export default function PaperDetailsPage() {
           <p className="mt-3 max-w-prose whitespace-pre-line leading-relaxed text-slate-700">{paper.abstract}</p>
         ) : (
           <p className="mt-3 flex items-center gap-2 text-slate-500">
-            <Info size={16} aria-hidden="true" /> No abstract yet. Add one with Edit details.
+            <Info size={16} aria-hidden="true" />
+            {paper.isOwner ? "No abstract yet. Add one with Edit details." : "No abstract provided."}
           </p>
         )}
       </section>

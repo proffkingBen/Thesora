@@ -18,43 +18,51 @@ function normalizePaper(paper) {
   const p = paper ?? {};
   return {
     id: p.id,
+    unit: p.unit ?? "",
     title: p.title,
     author: p.author ?? null,
     abstract: p.abstract ?? null,
     year: p.publicationYear ?? p.year ?? null,
     tags: normalizeTags(p.tags),
     status: p.status ?? null,
+    fileName: p.fileName ?? null,
+    hasPdfPreview: p.hasPdfPreview ?? p.fileName?.toLowerCase().endsWith(".pdf") ?? false,
+    isOwner: p.isOwner === true,
     uploadedAt: p.createdAt ?? p.uploadedAt ?? null,
   };
 }
 
-function pickPaper(body) {
-  return body?.paper ?? body?.data?.paper ?? body?.data ?? body;
+function readPaper(body) {
+  if (!body?.paper) throw new Error("The server returned an invalid paper response.");
+  return normalizePaper(body.paper);
 }
 
 export async function getPapers(params, signal) {
   const response = await api.get("/papers", { params, signal });
   const body = response.data;
 
-  const list = body?.papers ?? body?.data?.papers ?? body?.data ?? body ?? [];
-  const papers = (Array.isArray(list) ? list : []).map(normalizePaper);
-
-  const pagination = body?.pagination ?? body?.meta ?? body?.data?.pagination ?? {};
-  const total = pagination.total ?? body?.total ?? papers.length;
-  const limit = params?.limit ?? 10;
-  const totalPages = pagination.totalPages ?? Math.max(1, Math.ceil(total / limit));
-
-  return { papers, total, totalPages };
+  if (
+    !Array.isArray(body?.papers) ||
+    !Number.isInteger(body?.pagination?.total) ||
+    !Number.isInteger(body?.pagination?.totalPages)
+  ) {
+    throw new Error("The server returned an invalid paper list response.");
+  }
+  return {
+    papers: body.papers.map(normalizePaper),
+    total: body.pagination.total,
+    totalPages: body.pagination.totalPages,
+  };
 }
 
 export async function getPaper(id, signal) {
   const response = await api.get(`/papers/${id}`, { signal });
-  return normalizePaper(pickPaper(response.data));
+  return readPaper(response.data);
 }
 
 export async function updatePaper(id, values) {
   const response = await api.patch(`/papers/${id}`, values);
-  return normalizePaper(pickPaper(response.data));
+  return readPaper(response.data);
 }
 
 // Sends the PDF and its details. onProgress receives a number from 0 to 100.
@@ -68,7 +76,7 @@ export async function uploadPaper(formData, { onProgress, signal } = {}) {
       }
     },
   });
-  return normalizePaper(pickPaper(response.data));
+  return readPaper(response.data);
 }
 
 export async function deletePaper(id) {
@@ -83,4 +91,21 @@ export async function downloadPaperFile(id, signal) {
     timeout: 0,
   });
   return response.data;
+}
+
+export async function downloadPaperPreview(id, signal) {
+  const response = await api.get(`/papers/${id}/preview`, {
+    responseType: "blob",
+    signal,
+    timeout: 0,
+  });
+  return response.data;
+}
+
+export async function getPaperContent(id, signal) {
+  const response = await api.get(`/papers/${id}/content`, { signal, timeout: 0 });
+  if (typeof response.data?.content !== "string") {
+    throw new Error("The server returned invalid document content.");
+  }
+  return response.data.content;
 }

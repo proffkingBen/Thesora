@@ -13,7 +13,7 @@ router.patch('/me', requireAuth, async (req, res, next) => {
     }
 
     const user = await prisma.user.update({
-      where: { id: req.userId },
+      where: { id: req.user.id },
       data: { name: fullName },
       select: { id: true, name: true, email: true, createdAt: true },
     });
@@ -43,7 +43,7 @@ router.patch('/password', requireAuth, async (req, res, next) => {
       return res.status(400).json({ message: 'Use a new password of 8 to 72 bytes' });
     }
 
-    const user = await prisma.user.findUnique({ where: { id: req.userId } });
+    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
     if (!user) return res.status(404).json({ message: 'User not found' });
 
     const matches = await bcrypt.compare(currentPassword, user.passwordHash);

@@ -73,8 +73,8 @@ export default function DashboardPage() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search shared papers by title or author"
-          aria-label="Search shared papers"
+          placeholder="Search shared papers by title, author, or unit"
+          aria-label="Search shared papers by title, author, or unit"
           className="w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-11 pr-4 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
         />
       </form>
@@ -176,7 +176,7 @@ export default function DashboardPage() {
                             {paper.title}
                           </p>
                           <p className="truncate text-sm text-slate-500">
-                            {paper.author || "Unknown author"}
+                            {paper.unit || "Unit not specified"} · {paper.author || "Unknown author"}
                           </p>
                         </div>
                         <StatusBadge status={paper.status} />

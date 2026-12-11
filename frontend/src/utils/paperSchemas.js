@@ -5,6 +5,11 @@ const currentYear = new Date().getFullYear();
 // Fields shared by the upload form and the edit-details dialog.
 // Everything is a string here because HTML inputs always give strings.
 export const paperMetadataSchema = z.object({
+  unit: z
+    .string()
+    .trim()
+    .min(1, "Enter a unit code or name")
+    .max(120, "Keep the unit code or name under 120 characters"),
   title: z
     .string()
     .trim()

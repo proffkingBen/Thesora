@@ -4,7 +4,7 @@ import { registerUser, loginUser, getUserById } from './auth.service.js';
 const email = z.string().trim().toLowerCase().email();
 
 const registerSchema = z.object({
-  name: z.string().trim().min(2).max(100),
+  fullName: z.string().trim().min(2).max(100),
   email,
   password: z.string().min(8).max(72),
 });
@@ -25,8 +25,7 @@ function validate(schema, body, res) {
   const result = schema.safeParse(body);
   if (!result.success) {
     res.status(400).json({
-      error: 'Validation failed',
-      details: result.error.issues.map((i) => i.message),
+      message: result.error.issues[0]?.message ?? 'Invalid request',
     });
     return null;
   }
@@ -48,7 +47,7 @@ export async function login(req, res) {
   res.json({ user });
 }
 export async function me(req, res) {
-  const user = await getUserById(req.userId);
+  const user = await getUserById(req.user.id);
   res.json({ user });
 }
 

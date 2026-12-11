@@ -241,7 +241,7 @@ function ChatView({ id }) {
             to={`/papers/${id}/read`}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
           >
-            <BookOpen size={16} aria-hidden="true" /> Read PDF
+            <BookOpen size={16} aria-hidden="true" /> Read document
           </Link>
           <Button variant="secondary" size="sm" className="lg:hidden" onClick={() => setShowHistory(true)}>
             <History size={16} aria-hidden="true" /> History
@@ -265,6 +265,10 @@ function ChatView({ id }) {
             Your earlier conversations could not be loaded: {historyError}
           </div>
         )}
+        <p role="note" className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          AI responses can sometimes be inaccurate. Verify important details against the cited pages and original paper.
+        </p>
 
         {/* Messages */}
         <div

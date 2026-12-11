@@ -9,11 +9,11 @@ const chatBody = z.object({
     .trim()
     .min(1, "Type a question first")
     .max(2000, "Keep your question under 2000 characters"),
-  conversationId: z.union([z.number(), z.string()]).nullish(),
+  conversationId: z.string().uuid().nullish(),
 });
 
 const createBody = z.object({
-  paperId: z.union([z.number(), z.string()]),
+  paperId: z.string().uuid(),
   title: z.string().trim().max(120).optional(),
 });
 

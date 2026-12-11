@@ -17,7 +17,7 @@ export default function PaperCard({ paper, onDelete }) {
     setDownloadError("");
     try {
       const blob = await downloadPaperFile(paper.id);
-      saveBlob(blob, `${paper.title}.pdf`);
+      saveBlob(blob, paper.fileName ?? `${paper.title}.pdf`);
     } catch (error) {
       setDownloadError(getErrorMessage(error));
     } finally {
@@ -36,6 +36,9 @@ export default function PaperCard({ paper, onDelete }) {
 
       <p className="mt-1.5 text-sm text-slate-600">
         {paper.author || "Unknown author"}
+      </p>
+      <p className="mt-2 text-sm font-medium text-brand-700">
+        {paper.unit || "Unit not specified"}
       </p>
       <p className="mt-3 text-xs text-slate-500">
         {paper.year ? `Published ${paper.year} · ` : ""}Uploaded{" "}
@@ -68,14 +71,16 @@ export default function PaperCard({ paper, onDelete }) {
             <Download size={18} aria-hidden="true" />
           )}
         </button>
-        <button
-          type="button"
-          onClick={() => onDelete(paper)}
-          aria-label={`Delete ${paper.title}`}
-          className="ml-auto rounded-xl p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600"
-        >
-          <Trash2 size={18} aria-hidden="true" />
-        </button>
+        {paper.isOwner && (
+          <button
+            type="button"
+            onClick={() => onDelete(paper)}
+            aria-label={`Delete ${paper.title}`}
+            className="ml-auto rounded-xl p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+        )}
       </div>
     </Card>
   );

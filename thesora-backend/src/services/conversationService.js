@@ -1,14 +1,14 @@
-import prisma from "../lib/db.js";
+import prisma from "../lib/prisma.js";
 import { aiConfig, PAPER_STATUS } from "../config/ai.js";
 import { HttpError } from "../lib/httpError.js";
 import { getPaperContext } from "./retrievalService.js";
 import { askAboutPaper } from "./aiService.js";
 import { buildSources } from "../lib/citations.js";
 
-// ---- Ownership checks: a user may only touch their own papers and chats ----
+// Papers are shared with all members; conversations remain private to their creator.
 
-async function getOwnedPaper(userId, paperId) {
-  const paper = await prisma.paper.findFirst({ where: { id: paperId, userId } });
+async function getAccessiblePaper(paperId) {
+  const paper = await prisma.paper.findUnique({ where: { id: paperId } });
   if (!paper) throw new HttpError(404, "Paper not found.");
   return paper;
 }
@@ -45,7 +45,7 @@ function makeTitle(message) {
 // ---- Conversations ----
 
 export async function listConversations(userId, paperId) {
-  await getOwnedPaper(userId, paperId);
+  await getAccessiblePaper(paperId);
   const conversations = await prisma.conversation.findMany({
     where: { paperId, userId },
     orderBy: { createdAt: "desc" },
@@ -54,7 +54,7 @@ export async function listConversations(userId, paperId) {
 }
 
 export async function createConversation(userId, { paperId, title }) {
-  await getOwnedPaper(userId, paperId);
+  await getAccessiblePaper(paperId);
   const conversation = await prisma.conversation.create({
     data: { paperId, userId, title: title ?? null },
   });
@@ -82,7 +82,7 @@ export async function deleteConversation(userId, conversationId) {
 // ---- Asking a question ----
 
 export async function chat(userId, paperId, { message, conversationId }) {
-  const paper = await getOwnedPaper(userId, paperId);
+  const paper = await getAccessiblePaper(paperId);
 
   if (paper.status !== PAPER_STATUS.READY) {
     throw new HttpError(409, "This paper is still being processed. Try again in a moment.");

@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { isCancel } from "axios";
-import { downloadPaperFile } from "../services/paperService.js";
+import { downloadPaperPreview } from "../services/paperService.js";
 import { getErrorMessage } from "../utils/getErrorMessage.js";
 
 // Fetches the PDF through the backend's authorized download endpoint.
-export function usePdfFile(id) {
+export function usePdfFile(id, enabled = true) {
   const [result, setResult] = useState({ id: null, file: null, error: "" });
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
 
-    downloadPaperFile(id, controller.signal)
+    downloadPaperPreview(id, controller.signal)
       .then((file) => setResult({ id, file, error: "" }))
       .catch((error) => {
         if (isCancel(error)) return;
@@ -18,13 +19,13 @@ export function usePdfFile(id) {
       });
 
     return () => controller.abort();
-  }, [id]);
+  }, [id, enabled]);
 
-  const loading = result.id !== id;
+  const loading = enabled && result.id !== id;
 
   return {
-    file: loading ? null : result.file,
+    file: !enabled || loading ? null : result.file,
     loading,
-    error: loading ? "" : result.error,
+    error: !enabled || loading ? "" : result.error,
   };
 }
