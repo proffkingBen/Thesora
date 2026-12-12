@@ -265,7 +265,16 @@ function ChatView({ id }) {
             Your earlier conversations could not be loaded: {historyError}
           </div>
         )}
-        <p role="note" className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+        <details className="rounded-xl bg-amber-50 text-amber-900 sm:hidden">
+          <summary className="flex cursor-pointer items-center gap-2 p-2 text-xs">
+            <Info size={14} className="shrink-0" aria-hidden="true" />
+            AI can be inaccurate. Tap for details.
+          </summary>
+          <p role="note" className="pb-2 pl-8 pr-2 text-xs">
+            Verify important details against the cited pages and original paper.
+          </p>
+        </details>
+        <p role="note" className="hidden items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 sm:flex">
           <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           AI responses can sometimes be inaccurate. Verify important details against the cited pages and original paper.
         </p>
